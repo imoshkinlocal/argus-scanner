@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import io
 import json
+import sys
 
 import pytest
 
@@ -390,3 +392,21 @@ def test_diff_command_json(tmp_path, capsys):
     payload = json.loads(capsys.readouterr().out)
     assert code == EXIT_OK
     assert payload["counts"]["new"] == 0
+
+
+def test_text_report_survives_legacy_code_page(vulnerable_file, monkeypatch):
+    """A pipe/file stream on Windows starts as the ANSI code page (cp1251).
+
+    The text report contains ``×`` in the OWASP summary; without reconfiguring
+    the stream the run failed with UnicodeEncodeError and returned EXIT_ERROR.
+    """
+    buffer = io.BytesIO()
+    stream = io.TextIOWrapper(buffer, encoding="cp1251", errors="strict")
+    monkeypatch.setattr(sys, "stdout", stream)
+    code = main(["sast", vulnerable_file, "--engine", "java", "-f", "text",
+                 "--fail-on", "none", "-q"])
+    stream.flush()
+    text = buffer.getvalue().decode("utf-8")
+    assert code == EXIT_OK
+    assert "java-sqli-jdbc" in text
+    assert "OWASP Top 10 2021: A03:2021 ×1" in text

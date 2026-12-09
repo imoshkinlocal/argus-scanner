@@ -232,7 +232,8 @@ def run_semgrep(targets: Union[str, Sequence[str]], rules: Union[str, Sequence[s
         print(f"[semgrep] {' '.join(command)}", file=sys.stderr)
     try:
         completed = subprocess.run(
-            command, capture_output=True, text=True, timeout=timeout, check=False,
+            command, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=timeout, check=False,
         )
     except FileNotFoundError as exc:
         raise SemgrepError(f"failed to execute semgrep: {exc}") from exc

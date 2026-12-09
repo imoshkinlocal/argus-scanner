@@ -1000,7 +1000,27 @@ def _load_config(parser: argparse.ArgumentParser,
     return loaded, command
 
 
+def _configure_output() -> None:
+    """Write UTF-8 to redirected stdout/stderr so legacy code pages don't crash.
+
+    On Windows a pipe inherits the ANSI code page (cp1251, cp866, ...), and a
+    character like ``×`` in the OWASP summary raises UnicodeEncodeError. The
+    console itself uses UTF-16 through WriteConsoleW, so reconfiguring is safe
+    there; for files and pipes it switches the bytes to UTF-8 with ``replace``
+    as a last resort.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
+    _configure_output()
     parser = build_parser()
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     try:
